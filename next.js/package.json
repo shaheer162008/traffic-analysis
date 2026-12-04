@@ -1,0 +1,52 @@
+{
+  "name": "vehicle-tracking-system",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node scripts/migrate.mjs",
+    "cache:warm": "node scripts/warm-image-cache.mjs",
+    "bench:images": "node scripts/bench-images.mjs",
+    "mock:pipeline": "node scripts/mock-pipeline.mjs",
+    "test": "node --test tests/ai-search.golden.test.mts tests/gemini-error.test.mts tests/gemini-response.test.mts tests/assistant-fallback.test.mts tests/cameras.test.mts tests/snapshot-path.test.mts tests/flag-matcher.test.mts",
+    "test:ai-live": "node scripts/test-ai-live.mjs",
+    "test:constraints": "node scripts/verify-constraints.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1178.0",
+    "@aws-sdk/s3-request-presigner": "^3.1178.0",
+    "@fortawesome/fontawesome-svg-core": "^6.7.2",
+    "@fortawesome/free-solid-svg-icons": "^6.7.2",
+    "@fortawesome/react-fontawesome": "^0.2.2",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.2.18",
+    "next": "^15.1.0",
+    "pg": "^8.23.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "recharts": "^2.15.0",
+    "sharp": "^0.35.5",
+    "ws": "^8.23.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
+    "eslint": "^9",
+    "eslint-config-next": "^15.1.0",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  },
+  "overrides": {
+    "react-is": "^19.0.0"
+  }
+}
