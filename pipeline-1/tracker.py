@@ -138,7 +138,9 @@ def filter_nested_boxes(
             iw = max(0.0, min(ax2, bx2) - max(ax1, bx1))
             ih = max(0.0, min(ay2, by2) - max(ay1, by1))
             inter = iw * ih
-            if (inter / area_a) >= containment_thresh or (inter / area_b) >= containment_thresh:
+            union = area_a + area_b - inter
+            iou = (inter / union) if union > 0.0 else 0.0
+            if (inter / area_a) >= containment_thresh or (inter / area_b) >= containment_thresh or iou >= 0.55:
                 if scores[i] < scores[j]:
                     keep.discard(i)
                     break
@@ -394,8 +396,8 @@ class VehicleTrackerManager:
 
         clipped_sides = int(rx1 < 0.0) + int(ry1 < 0.0) + int(rx2 > float(w)) + int(ry2 > float(h))
         clipped_part = max(0.0, raw_area - inside_area) / max(1e-5, raw_area)
-        complete = (clipped_sides <= 1) and (clipped_part < 0.15)
-        border_touch = (rx1 <= 3.0) or (ry1 <= 3.0) or (rx2 >= float(w) - 3.0) or (ry2 >= float(h) - 3.0)
+        border_touch = (rx1 <= 5.0) or (ry1 <= 5.0) or (rx2 >= float(w) - 5.0) or (ry2 >= float(h) - 5.0)
+        complete = (clipped_sides == 0) and (clipped_part < 0.15) and (not border_touch)
 
         pad_x, pad_y = int(raw_bw * 0.06), int(raw_bh * 0.06)
         vx1, vy1 = max(0, int(rx1 - pad_x)), max(0, int(ry1 - pad_y))
@@ -777,12 +779,33 @@ class VehicleTrackerManager:
             t1_first, t2_first = t2_first, t1_first
             t1_last, t2_last = t2_last, t1_last
 
-        if max(t1_first, t2_first) <= min(t1_last, t2_last):
-            return False, 0.0, 0
-
         if t1.best_plate_text and t2.best_plate_text:
             if levenshtein_distance(t1.best_plate_text, t2.best_plate_text) >= 2:
                 return False, 0.0, 0
+
+        # If tracks overlap in time, only merge when they are co-located duplicate boxes
+        # on the exact same vehicle (mean IoU >= 0.50 across shared frames).
+        if max(t1_first, t2_first) <= min(t1_last, t2_last):
+            shared = set(t1.frame_boxes) & set(t2.frame_boxes)
+            if not shared:
+                return False, 0.0, 0
+            ious = []
+            for f in shared:
+                fb1, fb2 = t1.frame_boxes[f], t2.frame_boxes[f]
+                iw = max(0.0, min(fb1[2], fb2[2]) - max(fb1[0], fb2[0]))
+                ih = max(0.0, min(fb1[3], fb2[3]) - max(fb1[1], fb2[1]))
+                inter = iw * ih
+                a1 = max(0.0, (fb1[2] - fb1[0]) * (fb1[3] - fb1[1]))
+                a2 = max(0.0, (fb2[2] - fb2[0]) * (fb2[3] - fb2[1]))
+                union = a1 + a2 - inter
+                if union > 0.0:
+                    ious.append(inter / union)
+            if not ious:
+                return False, 0.0, 0
+            mean_iou = sum(ious) / len(ious)
+            if mean_iou >= 0.50:
+                return True, mean_iou, 0
+            return False, mean_iou, 0
 
         max_gap = getattr(self.config, "stitch_max_gap_frames", 15)
         gap = t2_first - t1_last
@@ -1003,6 +1026,18 @@ class VehicleTrackerManager:
                 print(
                     f"[TRACK] id={t_id} frames={track.first_frame}-{track.last_frame} "
                     f"plate={plate_str} -> DROPPED (max_area={track.max_vehicle_area:.0f} < min_readable_vehicle_area={min_area_required})"
+                )
+                self.finalize_track_plate_reads(track)
+                del self.tracks[t_id]
+                continue
+
+            # Drop border-clipped half-vehicles that never entered the frame cleanly (unless a plate was read)
+            if not track.has_complete_frame and not track.best_plate_text:
+                self.total_filtered_too_small += 1
+                self.total_tracks_dropped += 1
+                print(
+                    f"[TRACK] id={t_id} frames={track.first_frame}-{track.last_frame} "
+                    f"plate={plate_str} -> DROPPED (border-clipped half-vehicle)"
                 )
                 self.finalize_track_plate_reads(track)
                 del self.tracks[t_id]

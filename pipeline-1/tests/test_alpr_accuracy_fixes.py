@@ -273,4 +273,54 @@ def test_spatial_dedup_suppresses_split_no_plate_track(tmp_path):
     assert second == []
 
 
+def test_border_clipped_half_vehicle_without_plate_is_dropped(tmp_path):
+    cfg = PipelineConfig(
+        camera_id="CAM-TEST",
+        base_output_dir=tmp_path,
+        snapshots_dir=tmp_path / "snapshots",
+        events_json_path=tmp_path / "events.json",
+        events_jsonl_path=tmp_path / "events.jsonl",
+        outbox_path=tmp_path / "outbox.jsonl",
+        min_track_frames=2,
+        max_disappeared_frames=2,
+    )
+    mgr = VehicleTrackerManager(cfg)
+    frame = np.full((300, 300, 3), 150, dtype=np.uint8)
+
+    # Box clipped at bottom border (y2 == 300) across its entire life, no plate
+    for f in (1, 2, 3):
+        mgr.update_track(1, [40, 210, 180, 300], frame, frame_idx=f, raw_det_box=[40, 210, 180, 300], vehicle_type="car", det_conf=0.9)
+    assert mgr.tracks[1].has_complete_frame is False
+    mgr.tracks[1].disappeared_count = 3
+    emitted = mgr.check_and_emit_events(6)
+    assert emitted == []
+
+
+def test_overlapping_duplicate_track_merges_into_primary_track(tmp_path):
+    cfg = PipelineConfig(
+        camera_id="CAM-TEST",
+        base_output_dir=tmp_path,
+        snapshots_dir=tmp_path / "snapshots",
+        events_json_path=tmp_path / "events.json",
+        events_jsonl_path=tmp_path / "events.jsonl",
+        outbox_path=tmp_path / "outbox.jsonl",
+        min_track_frames=2,
+        max_disappeared_frames=2,
+    )
+    mgr = VehicleTrackerManager(cfg)
+    frame = np.full((300, 300, 3), 150, dtype=np.uint8)
+
+    for f in (1, 2, 3):
+        mgr.update_track(1, [50, 50, 180, 180], frame, frame_idx=f, raw_det_box=[50, 50, 180, 180], vehicle_type="car", det_conf=0.9)
+    for f in (2, 3, 4):
+        mgr.update_track(2, [55, 55, 182, 182], frame, frame_idx=f, raw_det_box=[55, 55, 182, 182], vehicle_type="car", det_conf=0.85)
+
+    # Track 1 disappears first while Track 2 is still active at the exact same location
+    mgr.tracks[1].disappeared_count = 3
+    emitted = mgr.check_and_emit_events(5)
+    assert emitted == []
+    assert mgr.tracks[1].stitched_into == 2
+
+
+
 
