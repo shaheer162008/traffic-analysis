@@ -19,19 +19,17 @@ export function SidebarBrand({ collapsed = false }: { collapsed?: boolean }) {
       <div className={cn("flex items-center gap-3", collapsed && "justify-center")}>
         <Image
           src="/images/cpk-logo.jpg"
-          alt="CPK Community Policing Karachi logo"
+          alt="Community Police Academy logo"
           width={230}
           height={244}
           priority
-          className={cn("w-auto shrink-0 object-contain", collapsed ? "h-9" : "h-12")}
+          className={cn("w-auto shrink-0 object-contain", collapsed ? "h-11" : "h-16")}
         />
         {!collapsed && (
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-lg font-bold leading-none text-accent">
-              CPK
-              <span className="rounded bg-danger px-1.5 py-0.5 text-[10px] font-semibold text-white">KARACHI</span>
+            <p className="text-base font-bold leading-tight text-accent">
+              Community Police Academy
             </p>
-            <p className="mt-1.5 text-xs font-semibold leading-tight">Community Policing Karachi</p>
           </div>
         )}
       </div>

@@ -105,7 +105,8 @@ class S3Sink:
             print(f"[S3 SINK] Connected to bucket '{self.bucket_name}'.")
             return True
         except Exception as head_err:
-            code = str(getattr(head_err, "response", {}).get("Error", {}).get("Code", ""))
+            resp = getattr(head_err, "response", None) or {}
+            code = str((resp.get("Error") or {}).get("Code", ""))
             if code not in ("404", "NoSuchBucket", "NotFound") and not existing:
                 print(f"[S3 SINK ERROR] Bucket '{self.bucket_name}' unreachable: {head_err}")
                 return False
